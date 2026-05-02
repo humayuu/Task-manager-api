@@ -13,6 +13,6 @@ Route::controller(AuthController::class)->group(function () {
 
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::apiResource('task', TaskController::class)->middleware(CheckAdminMiddleware::class);
+    Route::apiResource('task', TaskController::class);
     Route::apiResource('user', UserController::class)->middleware(CheckAdminMiddleware::class);
 });

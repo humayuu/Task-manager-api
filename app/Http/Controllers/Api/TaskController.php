@@ -6,18 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
-use App\Http\Resources\UserResource;
 use App\Models\Task;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class TaskController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $tasks = TaskResource::collection(Task::all());
+        Gate::authorize('viewAny', Task::class);
+
+        $query = Task::query()->with('user');
+
+        if ($request->user()->role !== 'admin') {
+            $query->where('user_id', $request->user()->id);
+        }
+
+        $tasks = TaskResource::collection($query->orderByDesc('id')->get());
 
         return response()->json([
             'status' => true,
@@ -37,6 +45,8 @@ class TaskController extends Controller
             'due_date' => $request->due_date,
         ]);
 
+        $task->load('user');
+
         return response()->json([
             'status' => true,
             'message' => 'Task Created Successfully',
@@ -49,6 +59,10 @@ class TaskController extends Controller
      */
     public function show(Task $task)
     {
+        Gate::authorize('view', $task);
+
+        $task->load('user');
+
         return response()->json([
             'status' => true,
             'task' => new TaskResource($task),
@@ -60,12 +74,22 @@ class TaskController extends Controller
      */
     public function update(UpdateTaskRequest $request, Task $task)
     {
-        $task->update([
-            'user_id' => $request->user_id,
-            'title' => $request->title,
-            'description' => $request->description,
-            'due_date' => $request->due_date,
-        ]);
+        if ($request->user()->role === 'admin') {
+            $payload = [
+                'user_id' => $request->user_id,
+                'title' => $request->title,
+                'description' => $request->description,
+                'due_date' => $request->due_date,
+            ];
+            if ($request->filled('status')) {
+                $payload['status'] = $request->status;
+            }
+            $task->update($payload);
+        } else {
+            $task->update(['status' => $request->status]);
+        }
+
+        $task->load('user');
 
         return response()->json([
             'status' => true,
@@ -79,6 +103,8 @@ class TaskController extends Controller
      */
     public function destroy(Task $task)
     {
+        Gate::authorize('delete', $task);
+
         $task->delete();
 
         return response()->noContent();

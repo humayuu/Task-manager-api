@@ -15,6 +15,7 @@ class TaskResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'id' => $this->id,
             'user' => new UserResource($this->user),
             'title' => $this->title,
             'description' => $this->description,
